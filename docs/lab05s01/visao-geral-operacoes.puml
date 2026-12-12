@@ -1,0 +1,78 @@
+@startuml visao-geral-operacoes
+skinparam shadowing false
+skinparam defaultFontSize 13
+skinparam activity {
+  DiamondBackgroundColor #FDEBD0
+}
+title Diagrama de Visão Geral — Histórico e estorno de operações (2.6, Command)
+
+|Usuário (professor / aluno)|
+start
+:Solicita operação\n(enviar moedas ou resgatar vantagem);
+
+|Controller REST (Client)|
+:Monta o comando concreto\n(EnviarMoedasCommand / ResgatarVantagemCommand);
+:Entrega o comando ao invocador;
+
+|GerenciadorOperacoes (Invoker)|
+:Grava RegistroOperacao **Pendente**\n(tipo, solicitante, parâmetros, data);
+if (Execução agendada para depois?) then (sim)
+  |Usuário (professor / aluno)|
+  if (Desiste antes da data?) then (sim)
+    :Solicita cancelamento;
+    |GerenciadorOperacoes (Invoker)|
+    :**Pendente → Cancelada**\n(comando nunca é executado);
+    stop
+  else (não)
+    |GerenciadorOperacoes (Invoker)|
+    :Job executa na data agendada;
+  endif
+else (não)
+endif
+
+|GerenciadorOperacoes (Invoker)|
+:comando.executar();
+|Receptores (Professor, Aluno, ResgateService)|
+:Alteram saldos e criam a Transacao;
+if (Regras atendidas?) then (não)
+  :Rollback dos saldos;
+  |GerenciadorOperacoes (Invoker)|
+  :**Pendente → Falhou** (grava motivo);
+  |Usuário (professor / aluno)|
+  :Vê o motivo da falha;
+  stop
+else (sim)
+endif
+|GerenciadorOperacoes (Invoker)|
+:**Pendente → Efetivada**\nvincula a Transacao gerada;
+|Usuário (professor / aluno)|
+:Consulta histórico de operações;
+
+|Administrador|
+if (Solicita estorno?) then (sim)
+  |GerenciadorOperacoes (Invoker)|
+  if (comando.estornavel()?) then (não)
+    :Recusa estorno\n(ex.: aluno já gastou as moedas\nou cupom já confirmado);
+    |Administrador|
+    :Vê o motivo da recusa;
+    stop
+  else (sim)
+  endif
+  |GerenciadorOperacoes (Invoker)|
+  :Cria EstornoCommand(original)\ne registra como nova operação **Pendente**;
+  :estorno.executar()\nmovimento inverso de moedas;
+  :Estorno **Efetivada**\nOriginal **Efetivada → Estornada**;
+  |Administrador|
+  :Vê original e estorno ligados no histórico;
+else (não)
+endif
+stop
+
+legend right
+  Nenhum registro é apagado:
+  o estorno é uma operação compensatória
+  com referência à original (operacaoOriginal).
+  Cancelar só vale para Pendente;
+  estornar só vale para Efetivada.
+endlegend
+@enduml

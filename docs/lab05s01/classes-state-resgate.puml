@@ -1,0 +1,92 @@
+@startuml classes-state-resgate
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam classAttributeIconSize 0
+hide empty members
+title Padrão State aplicado a TransacaoResgate (2.3)
+
+abstract class Transacao <<existente>> {
+  - id : Long
+  - dataHora : LocalDateTime
+  - valor : Integer
+}
+
+class TransacaoResgate <<Context>> {
+  - codigoCupom : String
+  - situacao : SituacaoResgate
+  - validadeCupom : LocalDateTime
+  - utilizadoEm : LocalDateTime
+  + gerarCupom(codigo, validade)
+  + confirmarUso(codigo, empresa)
+  + cancelar(motivo)
+  + expirar(agora)
+  ~ mudarPara(SituacaoResgate)
+  - estado() : EstadoResgate
+}
+
+enum SituacaoResgate <<persistido>> {
+  SOLICITADO
+  AGUARDANDO_UTILIZACAO
+  CONFIRMADO
+  CANCELADO
+  EXPIRADO
+  + comportamento() : EstadoResgate
+}
+
+interface EstadoResgate <<State>> {
+  + gerarCupom(ctx, codigo, validade)
+  + confirmarUso(ctx, codigo, empresa)
+  + cancelar(ctx, motivo)
+  + expirar(ctx, agora)
+}
+
+abstract class EstadoFinal {
+  todos os eventos lançam
+  TransicaoInvalidaException
+}
+
+class Solicitado
+class AguardandoUtilizacao
+class Confirmado
+class Cancelado
+class Expirado
+
+class ResgateService <<Controller / existente>> {
+  + resgatar(alunoId, vantagemId)
+  + confirmarUso(empresaId, codigo)
+  + cancelar(alunoId, resgateId)
+}
+
+class ExpiracaoResgateJob <<Pure Fabrication>> {
+  + expirarVencidos()  @Scheduled
+}
+
+class EmailService <<existente>>
+class Aluno <<existente>> {
+  + debitar(valor)
+  + creditar(valor)
+}
+
+Transacao <|-- TransacaoResgate
+TransacaoResgate --> SituacaoResgate
+SituacaoResgate ..> EstadoResgate : fornece instância\n(sem estado próprio)
+TransacaoResgate ..> EstadoResgate : delega eventos
+EstadoResgate <|.. Solicitado
+EstadoResgate <|.. AguardandoUtilizacao
+EstadoResgate <|.. EstadoFinal
+EstadoFinal <|-- Confirmado
+EstadoFinal <|-- Cancelado
+EstadoFinal <|-- Expirado
+TransacaoResgate --> Aluno
+ResgateService --> TransacaoResgate
+ExpiracaoResgateJob --> TransacaoResgate
+ResgateService --> EmailService
+
+note bottom of SituacaoResgate
+  O JPA persiste só o enum (coluna "situacao").
+  Cada constante devolve o objeto State
+  correspondente; os estados não guardam
+  dados, então podem ser singletons.
+end note
+@enduml

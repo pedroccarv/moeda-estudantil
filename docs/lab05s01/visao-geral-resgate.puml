@@ -1,0 +1,71 @@
+@startuml visao-geral-resgate
+skinparam shadowing false
+skinparam defaultFontSize 13
+skinparam legendBackgroundColor #FFFFFF
+skinparam activity {
+  DiamondBackgroundColor #FDEBD0
+}
+title Diagrama de Visão Geral — Ciclo de vida do resgate (2.3, State)
+
+start
+#D6EAF8:**[Aluno]** Escolhe a vantagem e confirma o resgate;
+#E8F8F5:**[ResgateService]** Bloqueia o saldo do aluno (SELECT FOR UPDATE);
+if (Saldo >= custo da vantagem?) then (não)
+  #E8F8F5:**[ResgateService]** Rejeita o resgate (nada é gravado);
+  #D6EAF8:**[Aluno]** Vê "saldo insuficiente";
+  stop
+else (sim)
+endif
+
+partition "Solicitado" {
+  #E8F8F5:**[ResgateService]** Debita moedas e cria TransacaoResgate\nno estado **Solicitado**;
+  #E8F8F5:**[ResgateService]** resgate.gerarCupom()\n(o estado atual decide o que fazer);
+  if (Código único gerado?) then (não)
+    #E8F8F5:**[Solicitado]** cancelar()\n**Solicitado → Cancelado**, devolve moedas;
+    #D6EAF8:**[Aluno]** Vê o erro e o saldo restaurado;
+    stop
+  else (sim)
+  endif
+}
+
+partition "Aguardando utilização" {
+  #E8F8F5:**[Solicitado]** **→ Aguardando utilização**\ngrava código e validade do cupom;
+  #E8F8F5:**[EmailService]** Envia cupom ao aluno e código\nà empresa (após o commit);
+  if (O que acontece com o cupom?) then (empresa recebe o código)
+    #FCF3CF:**[Empresa]** Informa o código do cupom;
+    if (Código confere, vantagem é da empresa\ne dentro da validade?) then (sim)
+      #E8F8F5:**[AguardandoUtilizacao]** confirmarUso()\n**→ Confirmado**, grava data de uso;
+      #FCF3CF:**[Empresa]** Vê o resgate confirmado;
+    else (não)
+      #E8F8F5:**[AguardandoUtilizacao]** Rejeita a confirmação\n(estado não muda);
+      #FCF3CF:**[Empresa]** Vê o motivo da recusa;
+    endif
+  elseif (Aluno desiste antes de usar?) then (sim)
+    #D6EAF8:**[Aluno]** Solicita cancelamento;
+    #E8F8F5:**[AguardandoUtilizacao]** cancelar()\n**→ Cancelado**, devolve moedas;
+    #E8F8F5:**[EmailService]** Avisa aluno e empresa;
+  else (prazo termina)
+    #F5EEF8:**[ExpiracaoResgateJob]** Varredura diária de cupons vencidos;
+    #E8F8F5:**[AguardandoUtilizacao]** expirar()\n**→ Expirado**, sem devolução;
+    #E8F8F5:**[EmailService]** Avisa o aluno;
+  endif
+}
+stop
+
+legend right
+  <b>Participantes</b>
+  <back:#D6EAF8>  Aluno  </back>
+  <back:#FCF3CF>  Empresa parceira  </back>
+  <back:#E8F8F5>  Sistema: ResgateService (Controller),</back>
+  <back:#E8F8F5>  objetos State e EmailService  </back>
+  <back:#F5EEF8>  ExpiracaoResgateJob (agendado)  </back>
+
+  <b>Fluxos alternativos</b>
+  * saldo insuficiente: nada é gravado;
+  * falha no código: Cancelado com devolução;
+  * código errado: estado não muda;
+  * evento em estado final (Confirmado,
+    Cancelado, Expirado): o estado lança
+    TransicaoInvalidaException.
+endlegend
+@enduml
