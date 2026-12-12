@@ -1,0 +1,64 @@
+@startuml estados-operacao
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontSize 13
+skinparam state {
+  BackgroundColor #EAF2F8
+  BorderColor #1A5276
+  BackgroundColor<<final>> #F2F3F4
+}
+title Diagrama de Estados — RegistroOperacao (Funcionalidade 2.6, padrão Command)
+
+[*] --> Pendente : invocador recebe comando\n/ grava tipo, solicitante e parâmetros
+
+state Pendente {
+  Pendente : entry / registra data de solicitação
+}
+
+state Efetivada {
+  Efetivada : entry / grava data de efetivação
+  Efetivada : entry / vincula a Transacao gerada
+}
+
+state Falhou <<final>> {
+  Falhou : entry / grava o motivo (ex.: saldo insuficiente)
+}
+
+state Cancelada <<final>> {
+  Cancelada : entry / grava quem cancelou e quando
+}
+
+state Estornada <<final>> {
+  Estornada : entry / vincula a operação de estorno
+}
+
+Pendente --> Efetivada : executar()\n[regras do comando atendidas]\n/ comando.executar() altera saldos
+Pendente --> Falhou : executar()\n[regra violada]\n/ rollback dos saldos
+Pendente --> Cancelada : cancelar()\n[solicitante ou administrador]
+
+Efetivada --> Estornada : estornar()\n[administrador E comando.estornavel()]\n/ cria e executa EstornoCommand\n(nova operação compensatória)
+Efetivada --> Efetivada : estornar()\n[não estornável]\n/ recusa, sem mudar estado
+
+Falhou --> [*]
+Cancelada --> [*]
+Estornada --> [*]
+
+legend right
+  O estorno não apaga nada:
+  a operação original fica Estornada
+  e a compensatória nasce como uma nova
+  RegistroOperacao (tipo ESTORNO,
+  campo operacaoOriginal) que passa
+  por Pendente -> Efetivada.
+endlegend
+
+note left of Pendente
+  Operações com data de execução
+  futura (ex.: envio agendado pelo
+  professor) ficam Pendentes até o
+  invocador executá-las; só estas
+  podem ser canceladas pelo usuário.
+  Execução imediata: Pendente ->
+  Efetivada na mesma requisição.
+end note
+@enduml

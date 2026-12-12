@@ -1,0 +1,60 @@
+@startuml estados-resgate
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontSize 13
+skinparam state {
+  BackgroundColor #EAF2F8
+  BorderColor #1A5276
+  BackgroundColor<<final>> #F2F3F4
+}
+title Diagrama de Estados — TransacaoResgate (Funcionalidade 2.3, padrão State)
+
+[*] --> Solicitado : aluno resgata vantagem\n[saldo >= custo]\n/ debita moedas do aluno
+
+state Solicitado {
+  Solicitado : entry / registra data da solicitação
+}
+
+state "Aguardando utilização" as Aguardando {
+  Aguardando : entry / grava código e validade do cupom
+  Aguardando : entry / enfileira e-mail ao aluno e à empresa
+}
+
+state Confirmado <<final>> {
+  Confirmado : entry / registra data de utilização
+}
+
+state Cancelado <<final>> {
+  Cancelado : entry / devolve moedas ao aluno
+  Cancelado : entry / avisa aluno e empresa por e-mail
+}
+
+state Expirado <<final>> {
+  Expirado : entry / registra expiração
+  Expirado : entry / avisa o aluno por e-mail
+}
+
+Solicitado --> Aguardando : gerarCupom()\n[código único gerado]
+Solicitado --> Cancelado : cancelar()\n[falha ao gerar cupom\nou desistência do aluno]
+
+Aguardando --> Confirmado : confirmarUso(código)\n[empresa dona da vantagem\nE agora <= validade]
+Aguardando --> Cancelado : cancelar()\n[aluno ou administrador\nE cupom não utilizado]
+Aguardando --> Expirado : expirar()\n[agora > validade]\n(job diário)
+
+Aguardando --> Aguardando : confirmarUso(código)\n[código incorreto]\n/ rejeita, sem mudar estado
+
+Confirmado --> [*]
+Cancelado --> [*]
+Expirado --> [*]
+
+legend right
+  Estados finais: qualquer evento
+  (cancelar, confirmar, expirar, gerarCupom)
+  lança TransicaoInvalidaException.
+  Ex.: Confirmado não volta a Solicitado.
+
+  Expiração não devolve moedas:
+  o aluno teve todo o prazo
+  (validade configurável, padrão 30 dias).
+endlegend
+@enduml

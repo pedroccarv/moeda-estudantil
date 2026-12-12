@@ -1,0 +1,97 @@
+@startuml classes-command-operacoes
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam classAttributeIconSize 0
+hide empty members
+title Padrão Command aplicado às operações de moedas (2.6)
+
+interface OperacaoCommand <<Command>> {
+  + tipo() : TipoOperacao
+  + parametros() : Map
+  + executar() : Transacao
+  + estornavel() : boolean
+  + criarEstorno() : OperacaoCommand
+}
+
+class EnviarMoedasCommand <<ConcreteCommand>> {
+  - professorId, alunoId, valor, motivo
+}
+class ResgatarVantagemCommand <<ConcreteCommand>> {
+  - alunoId, vantagemId
+}
+class EstornoCommand <<ConcreteCommand>> {
+  - original : RegistroOperacao
+  executa o movimento inverso
+  estornavel() = false
+}
+
+class GerenciadorOperacoes <<Invoker>> {
+  + solicitar(cmd, solicitante, agendadaPara)
+  + executarPendentes()  @Scheduled
+  + cancelar(operacaoId, usuario)
+  + estornar(operacaoId, admin)
+  + historico(filtro)
+}
+
+class RegistroOperacao <<Entity>> {
+  - id : Long
+  - tipo : TipoOperacao
+  - situacao : SituacaoOperacao
+  - solicitante : Usuario
+  - parametrosJson : String
+  - solicitadaEm, efetivadaEm : LocalDateTime
+  - motivoFalha : String
+  - transacao : Transacao
+  - operacaoOriginal : RegistroOperacao
+  - estorno : RegistroOperacao
+}
+
+enum SituacaoOperacao {
+  PENDENTE
+  EFETIVADA
+  FALHOU
+  CANCELADA
+  ESTORNADA
+}
+
+enum TipoOperacao {
+  ENVIO_MOEDAS
+  RESGATE_VANTAGEM
+  ESTORNO
+}
+
+class OperacaoCommandFactory {
+  + reconstruir(RegistroOperacao) : OperacaoCommand
+}
+
+package "Receivers (existentes)" {
+  class ProfessorService
+  class ResgateService
+  class Aluno
+  class Professor
+}
+
+package "Clients (existentes)" {
+  class ProfessorController
+  class AlunoController
+  class AdminController <<novo>>
+}
+
+OperacaoCommand <|.. EnviarMoedasCommand
+OperacaoCommand <|.. ResgatarVantagemCommand
+OperacaoCommand <|.. EstornoCommand
+GerenciadorOperacoes o--> OperacaoCommand : executa
+GerenciadorOperacoes --> RegistroOperacao : registra / muda situação
+GerenciadorOperacoes --> OperacaoCommandFactory : recria comandos\nde operações pendentes
+RegistroOperacao --> SituacaoOperacao
+RegistroOperacao --> TipoOperacao
+RegistroOperacao --> RegistroOperacao : operacaoOriginal
+EnviarMoedasCommand --> ProfessorService
+ResgatarVantagemCommand --> ResgateService
+EstornoCommand --> Aluno
+EstornoCommand --> Professor
+ProfessorController ..> GerenciadorOperacoes
+AlunoController ..> GerenciadorOperacoes
+AdminController ..> GerenciadorOperacoes : estornar / histórico
+@enduml

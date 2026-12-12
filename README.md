@@ -85,6 +85,14 @@ Ver [docs/sprint1/](docs/sprint1/) · PDF: [Lab03S01_Moeda_Estudantil.pdf](docs/
 
 Ver [docs/lab04s01/](docs/lab04s01/) · PDF: [Lab04S01_Moeda_Estudantil.pdf](docs/lab04s01/Lab04S01_Moeda_Estudantil.pdf)
 
+### Release 3 — Sprint 1 (Lab05S01) — Padrões de projeto
+
+- 2.3 Ciclo de vida do resgate: padrão **State**
+- 2.6 Histórico e estorno de operações: padrão **Command**
+- Justificativas GoF e GRASP, diagramas de estados e de visão geral de cada funcionalidade
+
+Ver [docs/lab05s01/](docs/lab05s01/) · PDF: [Lab05S01_Moeda_Estudantil.pdf](docs/lab05s01/Lab05S01_Moeda_Estudantil.pdf)
+
 ## Rotas
 
 O navegador usa caminhos comuns (`http://localhost:5173/aluno`). Os dados passam por `/api`.
@@ -111,6 +119,7 @@ docs/sprint1/    # UML da Sprint 1
 docs/sprint2/    # ER
 docs/sprint3/    # Slides e documentação
 docs/lab04s01/   # Sequências e visão geral de interação
+docs/lab05s01/   # Padrões State e Command: estados e visão geral
 ```
 
 Fotos das vantagens ficam em `data/uploads/` (não versionado).
